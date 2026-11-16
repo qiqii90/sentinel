@@ -5,6 +5,7 @@ libs = ["lib"]
 solc = "0.8.29"
 remappings = [
     "@reactive/=lib/reactive-lib-omni/",
+    "forge-std/=lib/reactive-lib-omni/lib/forge-std/src/",
 ]
 
 # Lasna testnet: chain 5318007, https://lasna-rpc.rnk.dev/

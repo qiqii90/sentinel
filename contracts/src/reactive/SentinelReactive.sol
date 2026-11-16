@@ -53,9 +53,15 @@ contract SentinelReactive is AbstractReactive {
     address public recipient; // SentinelVault on Base Sepolia
     address public watchedUser; // the protected position owner (demo: one)
     int256 public triggerPrice; // review opens when price <= trigger
+    int256 public hardFloorPrice; // price <= floor: close with NO AI review
     uint8 public minConfidence = 70; // CLOSE needs at least this
+    uint16 public partialBps = 5000; // CLOSE_PARTIAL releases this share
     uint256 public nextRequestId = 1;
     mapping(uint256 => ReviewRequest) public requests;
+    /// @notice The one live review request per user (0 = none). This is
+    ///         the dedup guard: while a request is pending and unexpired,
+    ///         further price ticks open nothing.
+    mapping(address => uint256) public pendingRequestOf;
 
     address private immutable _feed;
 
@@ -67,6 +73,8 @@ contract SentinelReactive is AbstractReactive {
     event VerdictAccepted(uint256 indexed requestId, Verdict verdict, uint8 confidence);
     event VerdictIgnored(uint256 indexed requestId, string why);
     event CloseCallbackRequested(uint256 indexed requestId, address indexed user);
+    event PartialCloseCallbackRequested(uint256 indexed requestId, address indexed user, uint16 bps);
+    event HardFloorTriggered(address indexed user, int256 price, uint256 requestId);
 
     modifier onlyOwner() {
         require(msg.sender == owner, "not owner");
@@ -102,7 +110,40 @@ contract SentinelReactive is AbstractReactive {
         }
         (int256 price,) = abi.decode(log_.data, (int256, uint256));
         if (price > triggerPrice) return;
-        // TODO(phase-2): skip if a request is already pending for the user.
+
+        // Hard floor first, before any dedup: at or below the floor the
+        // position closes with no AI review at all. This is the safety
+        // fallback for "no verdict ever arrives" — a dead agent, a stuck
+        // request, none of it matters once the price is this low.
+        if (hardFloorPrice != 0 && price <= hardFloorPrice) {
+            uint256 liveId = pendingRequestOf[watchedUser];
+            if (liveId != 0) {
+                requests[liveId].pending = false;
+                pendingRequestOf[watchedUser] = 0;
+            }
+            emit HardFloorTriggered(watchedUser, price, liveId);
+            _requestClose(liveId, watchedUser, 2, bytes32(0));
+            return;
+        }
+
+        // Dedup: one live request per user. A pending, unexpired request
+        // swallows further ticks. An expired one is cleared here so a
+        // fresh request can open on this tick (its late verdict, if one
+        // ever arrives, will find nothing pending and revert).
+        uint256 existingId = pendingRequestOf[watchedUser];
+        if (existingId != 0) {
+            ReviewRequest storage existing = requests[existingId];
+            if (!existing.pending) {
+                pendingRequestOf[watchedUser] = 0; // stale pointer; drop it
+            } else if (block.timestamp <= existing.requestedAt + VERDICT_TTL) {
+                return; // live request: swallow this tick
+            } else {
+                existing.pending = false;
+                pendingRequestOf[watchedUser] = 0;
+                emit VerdictIgnored(existingId, "expired");
+            }
+        }
+
         uint256 requestId = nextRequestId++;
         requests[requestId] = ReviewRequest({
             user: watchedUser,
@@ -113,6 +154,7 @@ contract SentinelReactive is AbstractReactive {
             confidence: 0,
             reasonHash: bytes32(0)
         });
+        pendingRequestOf[watchedUser] = requestId;
         emit AiReviewRequested(requestId, watchedUser, price, triggerPrice);
     }
 
@@ -131,10 +173,16 @@ contract SentinelReactive is AbstractReactive {
         require(r.pending, "no pending request");
         if (block.timestamp > r.requestedAt + VERDICT_TTL) {
             r.pending = false;
+            if (pendingRequestOf[r.user] == requestId_) {
+                pendingRequestOf[r.user] = 0;
+            }
             emit VerdictIgnored(requestId_, "expired");
             return;
         }
         r.pending = false;
+        if (pendingRequestOf[r.user] == requestId_) {
+            pendingRequestOf[r.user] = 0;
+        }
         r.verdict = verdict_;
         r.confidence = confidence_;
         r.reasonHash = reasonHash_;
@@ -142,9 +190,36 @@ contract SentinelReactive is AbstractReactive {
 
         if (verdict_ == Verdict.Close && confidence_ >= minConfidence) {
             _requestClose(requestId_, r.user, 1, reasonHash_);
+        } else if (verdict_ == Verdict.ClosePartial && confidence_ >= minConfidence) {
+            _requestPartialClose(requestId_, r.user, partialBps, reasonHash_);
         }
-        // TODO(phase-2): ClosePartial path (partial collateral release)
-        // and the hard-floor fallback if no verdict ever arrives.
+        // HOLD, and any verdict below minConfidence, end here: the
+        // request is resolved and no callback is requested. If the price
+        // keeps falling, the hard floor in react() is the fallback that
+        // closes the position without the AI.
+    }
+
+    function _requestPartialClose(uint256 requestId_, address user_, uint16 bps_, bytes32 evidenceHash_)
+        internal
+    {
+        require(recipient != address(0), "recipient not set");
+        bytes memory payload = abi.encodeWithSignature(
+            "emergencyClosePartial(address,address,uint16,uint8,bytes32)",
+            address(0), // placeholder: proxy overwrites with this contract
+            user_,
+            bps_,
+            uint8(3), // reasonCode 3 = AI verdict CLOSE_PARTIAL
+            evidenceHash_
+        );
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: DESTINATION_CHAIN_ID,
+                recipient: recipient,
+                gasLimit: CALLBACK_GAS_LIMIT,
+                payload: payload
+            })
+        );
+        emit PartialCloseCallbackRequested(requestId_, user_, bps_);
     }
 
     function _requestClose(uint256 requestId_, address user_, uint8 reasonCode_, bytes32 evidenceHash_)
@@ -186,6 +261,22 @@ contract SentinelReactive is AbstractReactive {
 
     function setMinConfidence(uint8 minConfidence_) external onlyOwner {
         minConfidence = minConfidence_;
+    }
+
+    /// @notice Sets the hard floor: at or below this price, react()
+    ///         closes the position with no AI review (reasonCode 2).
+    ///         Zero disables the floor. Must sit below the trigger.
+    function setHardFloor(int256 hardFloorPrice_) external onlyOwner {
+        require(hardFloorPrice_ == 0 || hardFloorPrice_ < triggerPrice, "floor must be below trigger");
+        hardFloorPrice = hardFloorPrice_;
+    }
+
+    /// @notice Share of collateral a confident CLOSE_PARTIAL releases,
+    ///         in basis points (5000 = half). The rest stays locked and
+    ///         the position stays open.
+    function setPartialBps(uint16 partialBps_) external onlyOwner {
+        require(partialBps_ > 0 && partialBps_ < 10_000, "bps out of range");
+        partialBps = partialBps_;
     }
 
     /// @notice Settles outstanding debt from this contract's own balance.

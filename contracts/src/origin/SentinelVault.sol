@@ -32,6 +32,13 @@ contract SentinelVault is AbstractCallback {
     event PositionClosedByGuardian(
         address indexed user, uint256 collateralReturned, uint8 reasonCode, bytes32 evidenceHash
     );
+    event PositionPartiallyClosedByGuardian(
+        address indexed user,
+        uint256 collateralReturned,
+        uint256 collateralRemaining,
+        uint8 reasonCode,
+        bytes32 evidenceHash
+    );
 
     constructor(IPayable callbackProxy_, address reactiveContract_, address feed_)
         payable
@@ -82,6 +89,32 @@ contract SentinelVault is AbstractCallback {
         (bool ok,) = user_.call{ value: amount }("");
         require(ok, "transfer failed");
         emit PositionClosedByGuardian(user_, amount, reasonCode, evidenceHash);
+    }
+
+    /// @notice The guardian partial close: releases `bps_` basis points
+    ///         of the locked collateral back to the user and keeps the
+    ///         position open on what remains. Same double guard as
+    ///         emergencyClose(). A 10_000 bps release drains the position
+    ///         and closes it.
+    /// @param reasonCode 3 = AI verdict CLOSE_PARTIAL.
+    function emergencyClosePartial(
+        address reactive_,
+        address user_,
+        uint16 bps_,
+        uint8 reasonCode,
+        bytes32 evidenceHash
+    ) external onlyServiceProvider onlyCallbackSender(reactive_) {
+        require(bps_ > 0 && bps_ <= 10_000, "bps out of range");
+        Position storage p = positions[user_];
+        require(p.open, "no position");
+        uint256 amount = (p.collateral * bps_) / 10_000;
+        p.collateral -= amount;
+        if (p.collateral == 0) {
+            p.open = false;
+        }
+        (bool ok,) = user_.call{ value: amount }("");
+        require(ok, "transfer failed");
+        emit PositionPartiallyClosedByGuardian(user_, amount, p.collateral, reasonCode, evidenceHash);
     }
 
     /// @notice Settles outstanding callback debt from this contract's balance.

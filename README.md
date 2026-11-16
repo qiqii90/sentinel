@@ -72,9 +72,13 @@ literally.
 
 ## Status
 
-Phase 1 (research + design + scaffold) done 2026-11-17. Contracts and the
-agent are skeletons with the full interfaces wired; see `BUILD-PLAN.md`
-for phases and deadlines. Research notes and sources: `RESEARCH.md`.
+Phase 1 (research + design + scaffold) and phase 2 (contracts hardening:
+pending-request dedup, ClosePartial path, hard-floor fallback, full forge
+test suite — 35 tests passing, including end-to-end loop tests against a
+mocked system contract) done 2026-11-17. Next: phase 3 funding +
+deployment (25–27 Nov). The agent is still a phase-4 skeleton; see
+`BUILD-PLAN.md` for phases and deadlines. Research notes and sources:
+`RESEARCH.md`.
 
 ## Layout
 

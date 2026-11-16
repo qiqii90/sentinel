@@ -25,17 +25,26 @@ demo-day surprises.
 ## Phase 2 — Contracts · 18–24 Nov
 
 - [x] `forge install Reactive-Network/reactive-lib-omni` + remapping
-      done in phase 1; `forge build` green. Remaining: pending-request
-      dedup and ClosePartial/hard-floor paths in `SentinelReactive`
-      (marked TODO in code).
-- [ ] Implement `MockPriceFeed` + `SentinelVault` (Base Sepolia side),
+      done in phase 1; `forge build` green. Pending-request dedup and
+      ClosePartial/hard-floor paths in `SentinelReactive` implemented
+      2026-11-17 (early; phase 2 window was 18–24 Nov).
+- [x] Implement `MockPriceFeed` + `SentinelVault` (Base Sepolia side),
       unit tests incl. callback auth (both modifiers) and a forged-caller
       rejection test.
-- [ ] Implement `SentinelReactive` (Lasna side): subscription, policy,
+- [x] Implement `SentinelReactive` (Lasna side): subscription, policy,
       review request, verdict intake with timestamp expiry, callback
       request, `coverDebt()` exposure.
-- [ ] Local test that drives `react()` with a fabricated `LogRecord`
+- [x] Local test that drives `react()` with a fabricated `LogRecord`
       through a mock system caller, asserting the callback request path.
+      Full suite: 35 forge tests, all passing (feed 3, vault 9,
+      reactive + full loop 23) — incl. end-to-end loop tests that take
+      the recorded callback payload, deliver it through the mock proxy,
+      and assert the vault payout. Design choices made in phase 2:
+      hard floor = owner-set `hardFloorPrice` below the trigger (0 =
+      disabled); at/below it react() closes immediately with reasonCode
+      2, resolving any pending request. ClosePartial share =
+      owner-set `partialBps` (default 5000), reasonCode 3, delivered to
+      the new `SentinelVault.emergencyClosePartial`.
 
 ## Phase 3 — Funding + deployment · 25–27 Nov
 
