@@ -1,0 +1,12 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc = "0.8.29"
+remappings = [
+    "@reactive/=lib/reactive-lib-omni/",
+]
+
+# Lasna testnet: chain 5318007, https://lasna-rpc.rnk.dev/
+# Base Sepolia:  chain 84532
+# RPC URLs and keys are passed via env at deploy time, never committed.

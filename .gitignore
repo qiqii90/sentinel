@@ -1,0 +1,15 @@
+# Secrets — never commit
+testnet-wallet.json
+.env
+agent/.env
+
+# Foundry
+contracts/cache/
+contracts/out/
+contracts/broadcast/
+
+# Node
+agent/node_modules/
+agent/dist/
+
+*.log

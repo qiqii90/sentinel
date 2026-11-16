@@ -1,0 +1,1 @@
+{"dependencies":{"viem":"^2.21.0"},"description":"Off-chain AI risk analyst for Sentinel: watches Lasna for AiReviewRequested, asks the LLM for a verdict, submits it on-chain.","devDependencies":{"tsx":"^4.19.0","typescript":"^5.6.0"},"name":"sentinel-agent","private":true,"scripts":{"start":"tsx src/index.ts","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}
