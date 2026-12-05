@@ -1,0 +1,1 @@
+Sentinel is an AI guardian for leveraged positions. A watcher that lives on a server can die, lag, or be switched off. Sentinel moves the watcher on-chain: a Reactive contract on Lasna watches a vault on Base Sepolia, and reacts in about a second.

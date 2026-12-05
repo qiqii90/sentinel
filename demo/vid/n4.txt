@@ -1,0 +1,1 @@
+The verdict goes on-chain, the Reactive contract fires the callback, and the vault closes the position and returns the collateral. Origin event, reactive request, verdict, callback: every hop is a public transaction with a hash you can check. Sentinel, an AI-guarded vault that reacts in about a second. Thank you.

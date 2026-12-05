@@ -2,7 +2,7 @@
 
 - **Track:** Reactive Meets AI
 - **Public repo:** https://github.com/qiqii90/sentinel
-- **Demo video (< 3 min):** TODO (link)
+- **Demo video (< 3 min):** https://muse.ai/files/1372303235974680/1144129845044021/koydilwkfz11xex610j7fsqn/sentinel-demo.mp4 (91s; file also in repo at demo/sentinel-demo.mp4)
 
 ## Deployed contracts
 
