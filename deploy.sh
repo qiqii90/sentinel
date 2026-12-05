@@ -3,9 +3,9 @@
 #
 # One-currency funding model: the dedicated testnet wallet needs Base
 # Sepolia ETH only. This script:
-#   0. Checks the Base Sepolia balance (needs >= ~0.12 ETH; aborts with a
+#   0. Checks the Base Sepolia balance (needs >= ~0.045 ETH; aborts with a
 #      clear message otherwise — fund via a public Base Sepolia faucet).
-#   1. Swaps 0.1 ETH -> 10 lREACT via the Reactive faucet contract on
+#   1. Swaps 0.035 ETH -> 3.5 lREACT via the Reactive faucet contract on
 #      Base Sepolia (skipped if the Lasna balance is already >= 3).
 #   2. Deploys MockPriceFeed (Base Sepolia, start price 3000).
 #   3. Deploys SentinelReactive (Lasna) with 1 lREACT, trigger 2700.
@@ -13,7 +13,7 @@
 #      and the reactive contract.
 #   5. Wires setRecipient(vault), setAiAgent(wallet), setHardFloor(2400).
 #   6. Tops up balances: +2 lREACT to the reactive contract (reactive-tx
-#      reserves), +0.02 ETH to the vault (callback reserves). In
+#      reserves), +0.01 ETH to the vault (callback reserves). In
 #      reactive-lib-omni v0.1.0 the payers hold their own balance and the
 #      providers pull via pay(); there is no depositTo() in this version.
 #   7. Verifies debt() == 0 on both providers and writes agent/.env +
@@ -51,10 +51,17 @@ to_eth() { python3 -c "import sys;print(int(sys.argv[1])/1e18)" "$1"; }
 
 BASE_BAL="$(bal "$WALLET" "$BASE_RPC")"
 echo "Base Sepolia balance: $(to_eth "$BASE_BAL") ETH"
-MIN_WEI=120000000000000000
+LASNA_PRE="$(bal "$WALLET" "$LASNA_RPC")"
+# If the lREACT swap already happened (>= 3 lREACT on Lasna), the Base side
+# only needs deploys + the 0.01 vault top-up + gas.
+if [ "$(python3 -c "print(1 if $LASNA_PRE >= 3000000000000000000 else 0)")" = "1" ]; then
+  MIN_WEI=12000000000000000
+else
+  MIN_WEI=45000000000000000
+fi
 if [ "$(python3 -c "print(1 if $BASE_BAL < $MIN_WEI else 0)")" = "1" ]; then
   cat <<EOF
-!! INSUFFICIENT FUNDS: need at least 0.12 Base Sepolia ETH, have $(to_eth "$BASE_BAL").
+!! INSUFFICIENT FUNDS: need at least 0.045 Base Sepolia ETH, have $(to_eth "$BASE_BAL").
    Fund $WALLET from a public Base Sepolia faucet, e.g.:
      - Google Cloud Web3 faucet: https://cloud.google.com/application/web3/faucet/base/sepolia
      - Superchain faucet:        https://app.optimism.io/faucet
@@ -67,8 +74,8 @@ fi
 LASNA_BAL="$(bal "$WALLET" "$LASNA_RPC")"
 echo "Lasna balance: $(to_eth "$LASNA_BAL") lREACT"
 if [ "$(python3 -c "print(1 if $LASNA_BAL < 3000000000000000000 else 0)")" = "1" ]; then
-  echo "-- swapping 0.1 ETH -> 10 lREACT via faucet contract"
-  cast send "$FAUCET" "request(address)" "$WALLET" --value 0.1ether \
+  echo "-- swapping 0.032 ETH -> 3.2 lREACT via faucet contract"
+  cast send "$FAUCET" "request(address)" "$WALLET" --value 0.032ether \
     --rpc-url "$BASE_RPC" --private-key "$PK" >/dev/null
   for i in $(seq 1 60); do
     LASNA_BAL="$(bal "$WALLET" "$LASNA_RPC")"
@@ -80,7 +87,7 @@ fi
 
 create() { # create <rpc> <contract> [forge create args...] -> prints address
   local rpc="$1" contract="$2"; shift 2
-  forge create "$contract" --rpc-url "$rpc" --private-key "$PK" "$@" 2>/dev/null \
+  forge create "$contract" --broadcast --rpc-url "$rpc" --private-key "$PK" "$@" 2>/dev/null \
     | grep -E "Deployed to:" | awk '{print $3}'
 }
 
@@ -90,7 +97,7 @@ echo "   feed: $FEED"
 
 echo "-- deploying SentinelReactive (Lasna, trigger 2700, +1 lREACT)"
 REACTIVE="$(create "$LASNA_RPC" src/reactive/SentinelReactive.sol:SentinelReactive \
-  --constructor-args "$FEED" "$WALLET" 2700 --value 1ether)"
+  --value 1ether --constructor-args "$FEED" "$WALLET" 2700)"
 echo "   reactive: $REACTIVE"
 
 echo "-- deploying SentinelVault (Base Sepolia)"
@@ -106,7 +113,7 @@ echo "   recipient + aiAgent + hardFloor set"
 
 echo "-- topping up reserves (plain transfers; lib v0.1.0 balance model)"
 cast send "$REACTIVE" --value 2ether --rpc-url "$LASNA_RPC" --private-key "$PK" >/dev/null
-cast send "$VAULT" --value 0.02ether --rpc-url "$BASE_RPC" --private-key "$PK" >/dev/null
+cast send "$VAULT" --value 0.01ether --rpc-url "$BASE_RPC" --private-key "$PK" >/dev/null
 
 echo "-- debt checks (must be 0)"
 DEBT_R="$(cast call "$SYSTEM" "debt(address)(uint256)" "$REACTIVE" --rpc-url "$LASNA_RPC")"

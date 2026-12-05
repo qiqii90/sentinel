@@ -1,23 +1,23 @@
 # DoraHacks submission pack — Sentinel (fill in phase 5)
 
 - **Track:** Reactive Meets AI
-- **Public repo:** TODO (GitHub URL, made public before submitting)
+- **Public repo:** https://github.com/qiqii90/sentinel
 - **Demo video (< 3 min):** TODO (link)
 
 ## Deployed contracts
 
 | Contract | Network | Address | Explorer |
 |---|---|---|---|
-| MockPriceFeed | Base Sepolia (84532) | TODO | |
-| SentinelVault | Base Sepolia (84532) | TODO | |
-| SentinelReactive | Lasna (5318007) | TODO | |
+| MockPriceFeed | Base Sepolia (84532) | 0x86C95A0C2f376B3B1804f108B4382f509F6Cc4bE | https://sepolia.basescan.org/address/0x86C95A0C2f376B3B1804f108B4382f509F6Cc4bE |
+| SentinelVault | Base Sepolia (84532) | 0xC1f77d77B2c68FE4F376bAF10aa3F8DCd450c389 | https://sepolia.basescan.org/address/0xC1f77d77B2c68FE4F376bAF10aa3F8DCd450c389 |
+| SentinelReactive | Lasna (5318007) | 0xB2babfe24223e04B7E28D64D3A96c5795EFaFDb8 | |
 
 ## Full-loop evidence (one guardian close, in order)
 
-1. Origin event tx (PriceUpdated on Base Sepolia): TODO
-2. Reactive tx (AiReviewRequested on Lasna): TODO
-3. AI verdict tx (submitVerdict on Lasna): TODO
-4. Callback tx (PositionClosedByGuardian on Base Sepolia): TODO
+1. Origin event tx (PriceUpdated 2480 on Base Sepolia): 0x902dbcb735d34c44190252f3bc323d6beb7a0e54f6a2b7ceca8fb6724ab0b656
+2. Reactive tx (AiReviewRequested #5 on Lasna): 0x21b8c982eb48fc6dcd62b30567941f80a35a5beb276ef9172b40682b4febd057
+3. Verdict tx (submitVerdict on Lasna): 0xee271c025b93abe7e10b9a4940ea86e9207eba7be499778ec0fa8905f7a394bf
+4. Callback tx (PositionClosedByGuardian on Base Sepolia): 0xcfaf6d8fbd083157bbafffeaedac0b1b95d69ea0d5945be34712bf0b5bd3242c
 
 Full log: `docs/loop-evidence.md`.
 

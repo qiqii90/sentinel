@@ -54,7 +54,7 @@ TX_CALM="$(send "$BASE_RPC" "$FEED_ADDR" "setPrice(int256)" 3000)"
 echo "   setPrice tx: $TX_CALM"
 
 echo "-- 2. open position (0.01 ETH collateral)"
-TX_OPEN="$(send "$BASE_RPC" "$VAULT_ADDR" "openPosition()" --value 0.01ether)"
+TX_OPEN="$(send "$BASE_RPC" "$VAULT_ADDR" "openPosition()" --value 0.004ether)"
 echo "   openPosition tx: $TX_OPEN"
 
 START_BLOCK="$(cast block-number --rpc-url "$BASE_RPC")"

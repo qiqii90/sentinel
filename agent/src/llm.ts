@@ -117,22 +117,35 @@ async function apiDecide(snapshot: PositionSnapshot): Promise<Verdict> {
   if (!apiKey) {
     throw new Error("LLM_API_KEY is not set (env only; see agent/run_agent.py)");
   }
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: buildPrompt(snapshot) }],
-      temperature: 0.2,
-    }),
-    signal: AbortSignal.timeout(90_000),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`LLM HTTP ${res.status}: ${body.slice(0, 200)}`);
+  // The free Pollinations lane is quota'd per egress IP and fluctuates
+  // minute to minute; retry transient quota/rate/server failures with
+  // spacing instead of failing the whole review on the first 402.
+  let res: Response | undefined;
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: buildPrompt(snapshot) }],
+        temperature: 0.2,
+      }),
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (res.ok) break;
+    const retryable = res.status === 402 || res.status === 429 || res.status >= 500;
+    if (!retryable || attempt === 8) break;
+    console.log(
+      `[sentinel] LLM HTTP ${res.status} (attempt ${attempt}/8) — retrying in 20s`,
+    );
+    await new Promise((r) => setTimeout(r, 20_000));
+  }
+  if (!res || !res.ok) {
+    const body = res ? await res.text().catch(() => "") : "";
+    throw new Error(`LLM HTTP ${res?.status}: ${body.slice(0, 200)}`);
   }
   const json = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;

@@ -1,0 +1,7 @@
+Deployed: 2026-12-05T18:23:54Z
+Wallet (owner/agent/user): 0x849EaDA6932219b4F885c510c35C16501861916D
+MockPriceFeed    Base Sepolia (84532): 0x86C95A0C2f376B3B1804f108B4382f509F6Cc4bE
+SentinelReactive Lasna (5318007):      0xB2babfe24223e04B7E28D64D3A96c5795EFaFDb8
+SentinelVault    Base Sepolia (84532): 0xC1f77d77B2c68FE4F376bAF10aa3F8DCd450c389
+Policy: trigger 2700, hard floor 2400, start price 3000, demo crash 2550
+Debt after funding: reactive=0 vault=0
