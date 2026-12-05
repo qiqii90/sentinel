@@ -13,3 +13,9 @@ agent/node_modules/
 agent/dist/
 
 *.log
+
+# Reference clones studied during research (not our code)
+study/
+
+# Runtime artifact of the demo driver
+demo/last-origin.json

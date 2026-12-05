@@ -1,10 +1,15 @@
 /**
  * LLM verdict client.
  *
- * Phase 4 implements the real call (Anthropic or OpenAI chat API, key from
- * env only). The mock mode below is deterministic and exists ONLY so the
- * on-chain loop can be rehearsed without a key — the recorded demo and the
- * live system must run AI_MODE=api, because the track requires the model
+ * AI_MODE=api (the live mode, required for the recorded demo): POSTs the
+ * risk prompt to an OpenAI-compatible chat API — by default Pollinations
+ * (text.pollinations.ai) with the key supplied at run time via the
+ * connector surrogate in LLM_API_KEY. The key comes from env ONLY and is
+ * never committed or logged.
+ *
+ * AI_MODE=mock: deterministic rehearsal verdict. Exists ONLY so the
+ * on-chain loop can be rehearsed without a model. The recorded demo and
+ * the live system run AI_MODE=api, because the track requires the model
  * to be genuinely in the decision path.
  */
 
@@ -73,10 +78,66 @@ function mockDecide(s: PositionSnapshot): Verdict {
   };
 }
 
-async function apiDecide(_snapshot: PositionSnapshot): Promise<Verdict> {
-  // TODO(phase-4): POST buildPrompt(_snapshot) to the configured LLM API
-  // with process.env.LLM_API_KEY, parse the strict-JSON reply, validate
-  // the shape, and return it. Throw on any parse failure so a malformed
-  // model reply can never become an on-chain verdict.
-  throw new Error("apiDecide not implemented yet (phase 4)");
+/** Parse + validate a model reply. Throws on anything malformed so a bad
+ *  reply can never become an on-chain verdict. */
+export function parseVerdict(text: string): Verdict {
+  const cleaned = text.replace(/```(?:json)?/g, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    throw new Error(`LLM reply has no JSON object: ${text.slice(0, 200)}`);
+  }
+  const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
+    verdict?: unknown;
+    confidence?: unknown;
+    reason?: unknown;
+  };
+  const verdict = parsed.verdict;
+  if (verdict !== "Close" && verdict !== "Hold" && verdict !== "ClosePartial") {
+    throw new Error(`LLM verdict invalid: ${JSON.stringify(parsed.verdict)}`);
+  }
+  const confRaw = Number(parsed.confidence);
+  if (!Number.isFinite(confRaw)) {
+    throw new Error(`LLM confidence invalid: ${JSON.stringify(parsed.confidence)}`);
+  }
+  const confidence = Math.max(0, Math.min(100, Math.round(confRaw)));
+  const reason =
+    typeof parsed.reason === "string" && parsed.reason.trim().length > 0
+      ? parsed.reason.trim().slice(0, 500)
+      : "Model gave no reason.";
+  return { verdict, confidence, reason };
+}
+
+async function apiDecide(snapshot: PositionSnapshot): Promise<Verdict> {
+  const baseUrl = (
+    process.env.LLM_BASE_URL ?? "https://text.pollinations.ai/openai"
+  ).replace(/\/+$/, "");
+  const model = process.env.LLM_MODEL ?? "gpt-oss-20b";
+  const apiKey = process.env.LLM_API_KEY;
+  if (!apiKey) {
+    throw new Error("LLM_API_KEY is not set (env only; see agent/run_agent.py)");
+  }
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: buildPrompt(snapshot) }],
+      temperature: 0.2,
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`LLM HTTP ${res.status}: ${body.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = json.choices?.[0]?.message?.content;
+  if (!content) throw new Error("LLM reply missing message content");
+  return parseVerdict(content);
 }

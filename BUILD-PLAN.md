@@ -70,26 +70,48 @@ Funding route (one currency: Base Sepolia ETH → everything):
 4. Verify contracts on Sourcify (`forge verify-contract --verifier
    sourcify --chain-id 5318007` / Base Sepolia equivalent).
 
-## Phase 4 — AI agent · 28 Nov – 1 Dec
+## Phase 4 — AI agent · 28 Nov – 1 Dec — DONE 2026-12-05 (sprint)
 
-- [ ] Agent watches Lasna `AiReviewRequested` (viem `watchContractEvent`).
-- [ ] Prompt builder: position snapshot (price vs trigger, size,
+- [x] Agent watches Lasna `AiReviewRequested` (viem `watchContractEvent`),
+      plus a Base Sepolia watcher that appends the callback hop.
+- [x] Prompt builder: position snapshot (price vs trigger, size,
       collateral ratio, recent move %) → strict JSON verdict
       `{verdict, confidence, reason}`.
-- [ ] LLM call via API key **from env only** (`LLM_API_KEY`); `AI_MODE=mock`
+- [x] LLM call via API key **from env only** (`LLM_API_KEY`); `AI_MODE=mock`
       deterministic fallback for rehearsals, never for the recorded demo.
-- [ ] `submitVerdict` tx on Lasna; logging of every request/verdict with
+      Live route: Pollinations (gpt-oss-20b, OpenAI-compatible), key
+      injected as a connector surrogate by `agent/run_agent.py` — the
+      real key never touches disk. Verified live 2026-12-05: the demo
+      snapshot returns a real Close @84 verdict with a written reason.
+- [x] `submitVerdict` tx on Lasna; logging of every request/verdict with
       tx hashes into `docs/loop-evidence.md`.
 - [ ] Rehearse the full loop end-to-end at least twice; record the hashes.
+      (Blocked on phase 3 funding — see below.)
 
 ## Phase 5 — Demo + submission pack · 2–4 Dec (freeze 4 Dec)
 
-- [ ] `demo/run-demo.sh`: scripted price crash → AI verdict → position
+- [x] `demo/run-demo.sh`: scripted price crash → AI verdict → position
       closed; prints every tx hash in order.
 - [ ] Demo video **< 3 minutes** per `demo/VIDEO-SCRIPT.md`.
-- [ ] `docs/SUBMISSION.md`: public repo link, all contract addresses,
-      loop tx hashes, one-paragraph pitch — ready to paste into DoraHacks.
+      (Needs the funded live loop first.)
+- [x] `docs/SUBMISSION.md`: one-paragraph pitch filled; addresses and
+      loop tx hashes land when phases 3–4 run live.
 - [ ] Make the GitHub repo public (parent/Kiki step) and final README pass.
+
+## Sprint note — 2026-12-05
+
+Phase 3 turned out to be the only hard blocker: the dedicated wallet
+holds 0 Base Sepolia ETH and every headless faucet route is gated
+(pk910 PoW faucet: captcha required to start + CryptoNight PoW;
+Alchemy/QuickNode/CDP: account-gated; Bware faucet endpoint down).
+`deploy.sh` (repo root) now automates ALL of phase 3 — faucet swap,
+deploy order, wiring, reserve top-ups, debt checks, agent/.env +
+docs/deployment.txt — and aborts with the faucet instructions when the
+balance is short. Once the wallet holds ≥ 0.12 Base Sepolia ETH
+(owner claim, ~1 minute on a phone via the Google Cloud Web3 faucet),
+the remaining sequence is: `./deploy.sh` → start agent
+(`cd agent && python3 run_agent.py`) → `./demo/run-demo.sh` twice →
+record the video → fill `docs/SUBMISSION.md` → submit.
 
 ## Phase 6 — Submit · 5 Dec
 

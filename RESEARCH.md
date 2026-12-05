@@ -94,7 +94,7 @@ gone: a reactive contract is now an ordinary contract on one network.
   unrecoverable — redeploy.
 - **CRON subscriptions** exist (legacy system contract
   `0x0000000000000000000000000000000000fffFfF` emits Cron1/10/100/1000/10000);
-  every tick bills whether or not `react()` acts. Not needed for our design;
+  every tick bills whether `react()` acts. Not needed for our design;
   noted for the optional timeout fallback.
 
 ### Money model (testnet values, but the mechanics matter for the demo)

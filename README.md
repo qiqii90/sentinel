@@ -53,7 +53,7 @@ literally.
 - **Integration** — Reactive does the watching, the state, the verdict
   validation, and the cross-chain execution. Remove it and the system does
   nothing. The AI is not decoration either: no confident AI verdict, no
-  close (a hard price floor is kept only as an documented safety fallback).
+  close (a hard price floor is kept only as a documented safety fallback).
 - **Usefulness** — liquidation protection that can tell a flash wick from
   a real trend is a real problem for leveraged DeFi users; a fixed
   stop-loss cannot make that distinction.
@@ -75,8 +75,14 @@ literally.
 Phase 1 (research + design + scaffold) and phase 2 (contracts hardening:
 pending-request dedup, ClosePartial path, hard-floor fallback, full forge
 test suite — 35 tests passing, including end-to-end loop tests against a
-mocked system contract) done 2026-11-17. Next: phase 3 funding +
-deployment (25–27 Nov). The agent is still a phase-4 skeleton; see
+mocked system contract) done 2026-11-17. Phase 4 (AI agent) done
+2026-12-05: the TypeScript agent watches Lasna, enriches each request
+from the vault, calls a real LLM (gpt-oss-20b via Pollinations,
+OpenAI-compatible endpoint, key from env only) and submits the verdict
+on-chain; the verdict path was verified live against the model API.
+Phase 3 (funding + deployment) is scripted end-to-end in `deploy.sh`
+and phase 5's demo driver is `demo/run-demo.sh`; both run as soon as the
+dedicated testnet wallet holds Base Sepolia faucet ETH. See
 `BUILD-PLAN.md` for phases and deadlines. Research notes and sources:
 `RESEARCH.md`.
 
